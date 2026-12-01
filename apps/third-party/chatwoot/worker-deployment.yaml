@@ -23,7 +23,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: sidekiq
-          image: chatwoot/chatwoot:v4.13.0
+          image: chatwoot/chatwoot:v4.20.2
           command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
           envFrom:
             - configMapRef:

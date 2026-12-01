@@ -4,5 +4,3 @@ resources:
   - namespace.yaml
   - postgres-credentials.sealed.yaml
   - postgres-cluster.yaml
-  - minio-credentials.sealed.yaml
-  - minio.yaml
