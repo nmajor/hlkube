@@ -33,6 +33,24 @@ check(names.uniq.size == names.size, 'Runner scale-set names must be unique')
 controller = YAML.load_file('infrastructure/arc-scale-set-controller/release.yaml')
 version = controller.dig('spec', 'chart', 'spec', 'version')
 secrets = resources.select { |r| r['kind'] == 'SealedSecret' }.map { |r| [r.dig('metadata', 'namespace'), r.dig('metadata', 'name')] }
+# Docker-capable organization pool: privileged DinD in its own namespace.
+docker = resources.find { |r| r['kind'] == 'HelmRelease' && r.dig('metadata', 'namespace') == 'arc-nmajorstudios-docker' }
+check(docker && docker.dig('metadata', 'name') == 'hlkube-docker', 'Expected the hlkube-docker organization pool')
+docker_values = docker.dig('spec', 'values')
+check(docker.dig('spec', 'chart', 'spec', 'version') == version, 'hlkube-docker: controller/chart version mismatch')
+check(docker_values['runnerScaleSetName'] == 'hlkube-docker', 'hlkube-docker: ambiguous workflow selector')
+check(docker_values['githubConfigUrl'] == 'https://github.com/nmajorstudios', 'hlkube-docker: must register at organization scope')
+check(docker_values['githubConfigSecret'] == 'nmajorstudios-runner-app', 'hlkube-docker: must reference the dedicated App secret')
+check(docker_values['minRunners'] == 0 && [0, 2].include?(docker_values['maxRunners']), 'hlkube-docker: unexpected scaling bounds')
+docker_pod = docker_values.dig('template', 'spec')
+check(docker_pod['automountServiceAccountToken'] == false, 'hlkube-docker: job must not receive a Kubernetes token')
+check(docker_pod['volumes'].all? { |v| v.key?('emptyDir') || v.key?('configMap') }, 'hlkube-docker: unexpected persistent or host storage')
+docker_images = (docker_pod['initContainers'] + docker_pod['containers']).map { |c| c['image'] }
+unless docker.dig('spec', 'suspend')
+  check(secrets.include?(['arc-nmajorstudios-docker', 'nmajorstudios-runner-app']), 'hlkube-docker: active release has no Git-managed credential')
+  check(docker_images.all? { |image| image.match?(/@sha256:[a-f0-9]{64}\z/) }, 'hlkube-docker: active images must be digest pinned')
+end
+puts "Verified hlkube-docker (ARC #{version}, #{docker.dig('spec', 'suspend') ? 'staged' : 'active'})"
 
 Dir.mktmpdir('hlkube-runner-check-') do |tmp|
   chart = ENV['ARC_CHART']

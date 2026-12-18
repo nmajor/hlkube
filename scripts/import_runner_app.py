@@ -14,7 +14,9 @@ import urllib.request
 
 ORG = "nmajorstudios"
 ROOT = Path(__file__).resolve().parents[1]
-SECRET = ROOT / "runners" / ORG / "github-app.secret"
+# Sealed secrets are namespace-scoped: one plaintext file per runner namespace.
+SECRETS = {"arc-nmajorstudios": ROOT / "runners" / ORG / "github-app.secret",
+           "arc-nmajorstudios-docker": ROOT / "runners" / (ORG + "-docker") / "github-app.secret"}
 REQUIRED_PERMISSION = "organization_self_hosted_runners"
 
 
@@ -91,9 +93,9 @@ def verify_runner_group(token, configure):
     return group
 
 
-def write_secret(path, app_id, installation_id, pem):
+def write_secret(path, app_id, installation_id, pem, namespace="arc-nmajorstudios"):
     content = ("apiVersion: v1\nkind: Secret\nmetadata:\n"
-               "  name: nmajorstudios-runner-app\n  namespace: arc-nmajorstudios\n"
+               f"  name: nmajorstudios-runner-app\n  namespace: {namespace}\n"
                "type: Opaque\nstringData:\n"
                f'  github_app_id: "{app_id}"\n'
                f'  github_app_installation_id: "{installation_id}"\n'
@@ -128,8 +130,9 @@ def main():
     if not args.app_id.isdigit():
         parser.error("--app-id must be the numeric GitHub App ID")
     key = args.private_key.expanduser().resolve(strict=True)
-    if subprocess.run(["git", "check-ignore", "--quiet", str(SECRET)], cwd=ROOT).returncode:
-        raise RuntimeError("Refusing to write a credential that is not gitignored")
+    for secret in SECRETS.values():
+        if subprocess.run(["git", "check-ignore", "--quiet", str(secret)], cwd=ROOT).returncode:
+            raise RuntimeError("Refusing to write a credential that is not gitignored")
     app_jwt = jwt(args.app_id, key)
     app = api("GET", "/app", app_jwt)
     if app["owner"]["login"].lower() != ORG or str(app["id"]) != args.app_id:
@@ -145,11 +148,13 @@ def main():
                 {"permissions": {REQUIRED_PERMISSION: "write"}})["token"]
     try:
         group = verify_runner_group(token, args.configure_runner_group)
-        write_secret(SECRET, args.app_id, installation["id"], key.read_text())
+        for namespace, secret in SECRETS.items():
+            write_secret(secret, args.app_id, installation["id"], key.read_text(), namespace)
         print(f"Verified App {app['slug']} and installation {installation['id']}")
         print(f"Runner group {group['name']}: all private repositories; public repositories disabled")
-        print(f"Credential saved with mode 0600: {SECRET.relative_to(ROOT)}")
-        print("Next: run ./seal-secrets.sh and commit only the generated sealed YAML")
+        for secret in SECRETS.values():
+            print(f"Credential saved with mode 0600: {secret.relative_to(ROOT)}")
+        print("Next: run ./seal-secrets.sh and commit only the generated sealed YAML files")
     finally:
         try:
             api("DELETE", "/installation/token", token)

@@ -53,7 +53,9 @@ groups or require paid workflow-allowlist features. API policy failures stop the
 import; do not add broad permissions to work around plan restrictions.
 
 The helper writes App ID, installation ID and PEM to ignored `github-app.secret`
-with mode 0600, then revokes its temporary setup token. Tokens and private-key
+files with mode 0600, one for `arc-nmajorstudios` here and one for
+`arc-nmajorstudios-docker` in `runners/nmajorstudios-docker`, then revokes its
+temporary setup token. Tokens and private-key
 contents are never printed. The source PEM stays at the path you provided; keep
 it in secure storage. The installation token is not stored in the Secret. ARC
 creates its own short-lived tokens using the App key.
@@ -63,12 +65,14 @@ creates its own short-lived tokens using the App key.
 Follow [the canonical secret workflow](../../infrastructure/sealed-secrets/README.md).
 
 1. After the populated file is verified, run root `./seal-secrets.sh`.
-2. Add only generated `runners/nmajorstudios/github-app.sealed.yaml` to this
-   directory's Kustomization and stage that encrypted file. Review the script's
-   output for unrelated reseals; never commit the plaintext or source PEM.
-3. Set suspend false in linux/release.yaml and android/release.yaml, run validation,
-   commit and push. The credential must be named `nmajorstudios-runner-app` in
-   `arc-nmajorstudios`. Both pools depend on the existing ARC controller.
+2. Add each generated `github-app.sealed.yaml` to its own directory's
+   Kustomization (`runners/nmajorstudios` and `runners/nmajorstudios-docker`) and
+   stage those encrypted files. Review the script's output for unrelated reseals;
+   never commit the plaintext or source PEM.
+3. Set suspend false in linux/release.yaml, android/release.yaml and
+   ../nmajorstudios-docker/release.yaml, run validation, commit and push. The
+   credential must be named `nmajorstudios-runner-app` in each namespace. All
+   pools depend on the existing ARC controller.
 4. Verify both HelmReleases and listeners, then run the manual Linux smoke example
    in a private organization repository. Verify job completion, pod cleanup and
    scale-to-zero before real Android builds.
@@ -79,8 +83,8 @@ that migration. This setup does not transfer personal repositories automatically
 
 ## Later projects and maintenance
 
-New private repositories in nmajorstudios use `runs-on: hlkube-linux` or
-`hlkube-android`. No per-project secret, pool release or allowlist is required.
+New private repositories in nmajorstudios use `runs-on: hlkube-linux`,
+`hlkube-android` or `hlkube-docker`. No per-project secret, pool release or allowlist is required.
 The App credential stays controller-side; job checkout uses GITHUB_TOKEN with
 contents read. App key and image security maintenance still applies. Rotate keys
 through the same sealing workflow and verify the replacement before revocation.

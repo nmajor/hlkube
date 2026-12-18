@@ -1,0 +1,197 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: hlkube-docker
+  namespace: arc-nmajorstudios-docker
+spec:
+  suspend: true
+  interval: 30m
+  dependsOn:
+    - name: arc-controller
+      namespace: arc-system
+  chart:
+    spec:
+      chart: gha-runner-scale-set
+      # Match the running controller; upgrade all ARC charts together.
+      version: "0.15.0"
+      sourceRef:
+        kind: HelmRepository
+        name: arc-scale-sets
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    githubConfigUrl: https://github.com/nmajorstudios
+    githubConfigSecret: nmajorstudios-runner-app
+    runnerScaleSetName: hlkube-docker
+    minRunners: 0
+    maxRunners: 2
+    controllerServiceAccount:
+      name: arc-controller
+      namespace: arc-system
+    # Explicit upstream DinD pod template so every image and resource is pinned.
+    # Do not also set containerMode: the chart would inject its own DinD template.
+    # Same layout as the DesktopAccountingAPI pool, with the CA trust inline.
+    template:
+      metadata:
+        labels:
+          hlkube.nmajor.net/runner-profile: docker
+        annotations:
+          security.hlkube.net/ca-bundle-sha256: f4808ea05337410284d6f1fcf7fe7cca9abb9c31312189963796955a02d02237
+      spec:
+        automountServiceAccountToken: false
+        priorityClassName: hlkube-ci
+        nodeSelector:
+          kubernetes.io/os: linux
+          kubernetes.io/arch: amd64
+          node-type: worker
+        initContainers:
+          - name: init-dind-externals
+            image: ghcr.io/nmajor/hlkube-actions-runner:sha-f08bfc4303a6cbeff27de9f57723116f7390009d-44312707273-1@sha256:a1b8a7c4982572dedde8fec8644f6d2717254fc3c59efed08e1a1ed235e8239e
+            command: [cp, -r, /home/runner/externals/., /home/runner/tmpDir/]
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                cpu: "1"
+                memory: 256Mi
+            volumeMounts:
+              - name: dind-externals
+                mountPath: /home/runner/tmpDir
+          - name: dind
+            image: docker:29.9.1-dind@sha256:3e5756e2b6dad6a5f1f5deacf0a19f9eaa2581b76ae092b2d4a118162e1d4d4e
+            restartPolicy: Always
+            args: [dockerd, --host=unix:///var/run/docker.sock, --group=123]
+            env:
+              - name: DOCKER_TLS_CERTDIR
+                value: ""
+              - name: SSL_CERT_FILE
+                value: /etc/hlkube-ca/ca-bundle.pem
+              - name: SSL_CERT_DIR
+                value: /etc/hlkube-ca/empty
+            securityContext:
+              privileged: true
+            startupProbe:
+              exec:
+                command: [docker, info]
+              periodSeconds: 5
+              failureThreshold: 24
+            resources:
+              requests:
+                cpu: 250m
+                memory: 512Mi
+                ephemeral-storage: 5Gi
+              limits:
+                cpu: "2"
+                memory: 4Gi
+                ephemeral-storage: 25Gi
+            volumeMounts:
+              - name: work
+                mountPath: /home/runner/_work
+              - name: dind-sock
+                mountPath: /var/run
+              - name: dind-externals
+                mountPath: /home/runner/externals
+              - name: docker-data
+                mountPath: /var/lib/docker
+              - name: public-ca-trust
+                mountPath: /etc/hlkube-ca
+                readOnly: true
+        containers:
+          - name: runner
+            image: ghcr.io/nmajor/hlkube-actions-runner:sha-f08bfc4303a6cbeff27de9f57723116f7390009d-44312707273-1@sha256:a1b8a7c4982572dedde8fec8644f6d2717254fc3c59efed08e1a1ed235e8239e
+            command: [/home/runner/run.sh]
+            env:
+              - name: DOCKER_HOST
+                value: unix:///var/run/docker.sock
+              - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
+                value: "120"
+              - name: SSL_CERT_FILE
+                value: /etc/hlkube-ca/ca-bundle.pem
+              - name: SSL_CERT_DIR
+                value: /etc/hlkube-ca/empty
+              - name: REQUESTS_CA_BUNDLE
+                value: /etc/hlkube-ca/ca-bundle.pem
+              - name: CURL_CA_BUNDLE
+                value: /etc/hlkube-ca/ca-bundle.pem
+              - name: PIP_CERT
+                value: /etc/hlkube-ca/ca-bundle.pem
+              - name: GIT_SSL_CAINFO
+                value: /etc/hlkube-ca/ca-bundle.pem
+              - name: NODE_OPTIONS
+                value: --use-openssl-ca
+              - name: JAVA_TOOL_OPTIONS
+                value: -Djavax.net.ssl.trustStore=/etc/hlkube-ca/cacerts -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=JKS
+            resources:
+              requests:
+                cpu: "2"
+                memory: 4Gi
+                ephemeral-storage: 5Gi
+              limits:
+                cpu: "4"
+                memory: 8Gi
+                ephemeral-storage: 15Gi
+            volumeMounts:
+              - name: work
+                mountPath: /home/runner/_work
+              - name: dind-sock
+                mountPath: /var/run
+              - name: public-ca-trust
+                mountPath: /etc/hlkube-ca
+                readOnly: true
+        volumes:
+          - name: work
+            emptyDir:
+              sizeLimit: 10Gi
+          - name: dind-sock
+            emptyDir: {}
+          - name: dind-externals
+            emptyDir: {}
+          - name: docker-data
+            emptyDir:
+              sizeLimit: 20Gi
+          - name: public-ca-trust
+            configMap:
+              name: public-ca-trust
+    # ARC creates listeners in arc-system; its namespace already has the bundle.
+    listenerTemplate:
+      metadata:
+        annotations:
+          security.hlkube.net/ca-bundle-sha256: f4808ea05337410284d6f1fcf7fe7cca9abb9c31312189963796955a02d02237
+      spec:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1001
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+          - name: listener
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+            env:
+              - name: SSL_CERT_FILE
+                value: /etc/hlkube-ca/ca-bundle.pem
+              - name: SSL_CERT_DIR
+                value: /etc/hlkube-ca/empty
+            volumeMounts:
+              - name: public-ca-trust
+                mountPath: /etc/hlkube-ca
+                readOnly: true
+        volumes:
+          - name: public-ca-trust
+            configMap:
+              name: public-ca-trust

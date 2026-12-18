@@ -9,6 +9,7 @@ controller in `arc-system`; do not install a controller per project.
 | --- | --- | --- |
 | All private `nmajorstudios` repositories | `hlkube-linux` | 2 |
 | All private `nmajorstudios` repositories | `hlkube-android` | 1 |
+| All private `nmajorstudios` repositories | `hlkube-docker` | 2 |
 | Existing `DesktopAccountingAPI` organization | `hlkube-desktopaccountingapi` | 2 |
 
 The NMajor Studios pools replace four never-activated personal-repository pools.
@@ -80,8 +81,27 @@ privilege escalation, all capabilities dropped, runtime-default seccomp. Jobs
 have no Kubernetes token, host mounts, Docker socket or App credential.
 `sudo`/apt installation, Docker actions, job containers and service containers
 are unsupported on these two profiles. Bake extra OS prerequisites into the
-image through GitHub-hosted CI. For Docker work, provision an explicit scoped
-pool using the existing DesktopAccountingAPI layout in a privileged namespace.
+image through GitHub-hosted CI. For Docker work, use `hlkube-docker`.
+
+## Docker pool
+
+`hlkube-docker` ([release](nmajorstudios-docker/release.yaml)) is for jobs that
+need `services:` containers, job containers, `docker build` or `sudo`. It uses
+the DesktopAccountingAPI Docker-in-Docker layout in the privileged namespace
+`arc-nmajorstudios-docker`, with the same organization App credential sealed
+for that namespace. Each job gets a disposable pod: runner 2 CPU / 4 GiB
+requested (4 CPU / 8 GiB maximum) plus a Docker daemon at 250m / 512 MiB
+(2 CPU / 4 GiB maximum). Service-container ports are reachable on `localhost`,
+as on GitHub-hosted runners, so workflows run unchanged on either.
+
+A workflow can keep a one-command way back to GitHub-hosted runners:
+
+```yaml
+runs-on: ${{ vars.CI_RUNNER || 'hlkube-docker' }}
+```
+
+`gh variable set CI_RUNNER --body ubuntu-latest` moves that repository to
+GitHub-hosted runners; `gh variable delete CI_RUNNER` returns it to the cluster.
 
 Use these pools for trusted private code and dependencies. The cluster runs
 Flannel without a NetworkPolicy enforcer. Jobs and dependency install scripts
