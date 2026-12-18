@@ -12,15 +12,17 @@ The legacy runner for `nmajor/hlkube` remains separate.
 
 - ARC controller and scale-set charts: 0.15.0, installed by Flux.
 - Organization: `DesktopAccountingAPI`; initial consumer: private `platform` repo.
-- Workflow selector: `runs-on: hlkube-desktopaccountingapi`.
-- Zero idle runners; at most two jobs, on different Linux amd64 worker nodes.
-- Runner: 2 CPU / 8 GiB requested, 4 CPU / 12 GiB maximum.
+- Workflow selector: `runs-on: hlkube-docker`, the same name as in every other
+  organization. It was `hlkube-desktopaccountingapi` until 2026-12-18.
+- Pod template: the shared [Docker profile](../profiles/docker/release.yaml).
+- Zero idle runners; at most two jobs, on Linux amd64 worker nodes.
+- Runner: 2 CPU / 4 GiB requested, 4 CPU / 12 GiB maximum.
 - Docker daemon: 250m CPU / 512 MiB requested, 2 CPU / 4 GiB maximum.
 - Disposable workspace and Docker storage. Use `actions/cache` for tool/dependency
   caches and Buildx's GitHub Actions cache backend for build layers.
 - No host Docker socket, host paths, or Kubernetes service-account token in jobs.
 - Docker uses the upstream ARC native-sidecar layout for Kubernetes >= 1.29.
-  The explicit pod template pins images and limits; do not enable `containerMode`
+  The shared profile pins images and limits; do not enable `containerMode`
   without reviewing how the chart generates and merges its own pod template.
 
 The cluster uses Flannel without a NetworkPolicy controller. Namespaces and a
@@ -72,10 +74,10 @@ SealedSecret or copy an encrypted value between namespaces.
    here and commit/push. Flux waits for `arc-controller` before installing this
    scale set.
 5. In `DesktopAccountingAPI/platform`, change the two jobs in
-   `.github/workflows/ci.yml` to `runs-on: hlkube-desktopaccountingapi`. Keep the
+   `.github/workflows/ci.yml` to `runs-on: hlkube-docker`. Keep the
    mise steps, workflow name, permissions, timeouts, job names and concurrency.
    Initially leave `sdk-health.yml` on GitHub-hosted runners.
-6. Dispatch CI and verify both jobs finish, pods are on separate workers and
+6. Dispatch CI and verify both jobs finish, pods run on worker nodes and
    disappear afterward, and the scale set returns to zero. Verify Docker with a
    separate manual smoke job (`docker info`, Buildx, build/push/pull to GHCR),
    with `packages: write` only on the image-publishing job.
@@ -91,7 +93,7 @@ GHCR support here is build infrastructure, not a change in application hosting.
 
 ```sh
 kubectl get helmrelease -n arc-system
-kubectl get helmrelease -n arc-desktopaccountingapi
+kubectl get helmrelease -n arc-desktopaccountingapi   # hlkube-docker
 kubectl get autoscalingrunnersets,ephemeralrunnersets,ephemeralrunners -n arc-desktopaccountingapi
 kubectl get pods -n arc-desktopaccountingapi -o wide
 kubectl logs -n arc-system deployment/arc-controller-gha-rs-controller

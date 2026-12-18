@@ -3,7 +3,7 @@ kind: HelmRelease
 metadata:
   name: hlkube-linux
 spec:
-  suspend: true
+  suspend: false
   values:
     githubConfigUrl: https://github.com/nmajorstudios
     githubConfigSecret: nmajorstudios-runner-app

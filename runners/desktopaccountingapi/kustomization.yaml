@@ -5,6 +5,5 @@ resources:
   - namespace.yaml
   - github-app.sealed.yaml
   - release.yaml
-
-patches:
-  - path: public-ca-trust-release-patch.yaml
+components:
+  - ../profiles/docker

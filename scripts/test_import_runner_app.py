@@ -61,6 +61,12 @@ class CredentialChecks(unittest.TestCase):
             self.assertIn('github_app_installation_id: "456"', path.read_text())
             self.assertEqual(list(Path(directory).iterdir()), [path])
 
+    def test_writes_requested_namespace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "github-app.secret"
+            setup.write_secret(path, "123", 456, "fake-test-key\n", "arc-nmajorstudios-docker")
+            self.assertIn("namespace: arc-nmajorstudios-docker\n", path.read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

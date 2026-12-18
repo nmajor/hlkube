@@ -3,43 +3,65 @@
 Git and Flux manage the runner infrastructure. Reuse GitHub's existing ARC
 controller in `arc-system`; do not install a controller per project.
 
-## Shared NMajor Studios pools
+## One set of pools, the same names in every organization
 
-| Scope | Workflow `runs-on` | Maximum jobs |
-| --- | --- | --- |
-| All private `nmajorstudios` repositories | `hlkube-linux` | 2 |
-| All private `nmajorstudios` repositories | `hlkube-android` | 1 |
-| Existing `DesktopAccountingAPI` organization | `hlkube-desktopaccountingapi` | 2 |
+GitHub registers self-hosted runners per organization, so each organization has
+its own GitHub App credential. Everything else is shared: the pod templates in
+`profiles/` and the pool names. A workflow uses the same `runs-on` value in any
+organization.
 
-The NMajor Studios pools replace four never-activated personal-repository pools.
-They are initially suspended pending the organization App credential and verified
-private-only runner-group access. No application repository is transferred by
-this infrastructure change. Existing DesktopAccountingAPI and legacy hlkube
-runners remain separate.
+| Workflow `runs-on` | For | `nmajorstudios` | `DesktopAccountingAPI` | Maximum jobs |
+| --- | --- | --- | --- | --- |
+| `hlkube-linux` | plain jobs, rootless | active | not offered | 2 |
+| `hlkube-docker` | service containers, Docker, `sudo` | active | active | 2 per organization |
+| `hlkube-android` | Expo Android builds | active | not offered | 1 |
 
-**[One-time GitHub App setup](nmajorstudios/README.md)** supplies the credential.
-The App gets organization Self-hosted runners read/write, with no repository
-Administration or Contents permission. Its runner group covers all private
-repositories, including future repositories, without maintaining project lists.
-Workflow jobs use their own repository-scoped `GITHUB_TOKEN` for checkout.
+`nmajorstudios` is the home for projects. Its App `nmajorstudios-hlkube-runners`
+was created, imported and sealed on 2026-12-18 following the
+**[one-time GitHub App setup](nmajorstudios/README.md)**. The App gets
+organization Self-hosted runners read/write, with no repository Administration
+or Contents permission. Its runner group covers all private repositories,
+including future ones, without maintaining project lists. Workflow jobs use
+their own repository-scoped `GITHUB_TOKEN` for checkout.
+
+`DesktopAccountingAPI` keeps its repositories and its own App. Its pool was
+renamed from `hlkube-desktopaccountingapi` to `hlkube-docker` and now uses the
+shared Docker profile. The legacy runner for `nmajor/hlkube` remains separate.
 
 ## Adding a project
 
-Create or transfer a private repository into `nmajorstudios`, then choose the
-shared pool in its workflow:
+Put the private repository in `nmajorstudios`: create it there, or transfer an
+existing one. Secrets and old URLs follow a transferred repository.
+
+```sh
+gh api repos/OWNER/REPO/transfer -f new_owner=nmajorstudios
+```
+
+Then choose a pool in its workflow. Keeping the `vars.CI_RUNNER` override gives
+a one-command way back to GitHub-hosted runners:
 
 ```yaml
 permissions:
   contents: read
 jobs:
   check:
-    runs-on: hlkube-linux
+    runs-on: ${{ vars.CI_RUNNER || 'hlkube-docker' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
       - run: echo "Install the project's pinned tools and run its checks here"
 ```
+
+`gh variable set CI_RUNNER --body ubuntu-latest` moves that repository to
+GitHub-hosted runners; `gh variable delete CI_RUNNER` returns it to the cluster.
+
+## Adding an organization
+
+Copy `nmajorstudios-docker/` to a new directory, change the namespace,
+`githubConfigUrl` and `githubConfigSecret`, create that organization's App the
+same way, seal its credential into the new namespace, and add the directory to
+`kustomization.yaml` and to `docker_pools` in `scripts/check-runners.rb`.
 
 No new HelmRelease, runner credential or repository allowlist is needed. Normal
 application secrets remain project-specific. The example Android callers are
@@ -80,15 +102,25 @@ privilege escalation, all capabilities dropped, runtime-default seccomp. Jobs
 have no Kubernetes token, host mounts, Docker socket or App credential.
 `sudo`/apt installation, Docker actions, job containers and service containers
 are unsupported on these two profiles. Bake extra OS prerequisites into the
-image through GitHub-hosted CI. For Docker work, provision an explicit scoped
-pool using the existing DesktopAccountingAPI layout in a privileged namespace.
+image through GitHub-hosted CI. For Docker work, use `hlkube-docker`.
+
+## Docker pool
+
+`hlkube-docker` ([profile](profiles/docker/release.yaml)) is for jobs that need
+`services:` containers, job containers, `docker build` or `sudo`. It runs
+Docker-in-Docker, so it lives in a privileged namespace per organization
+(`arc-nmajorstudios-docker`, `arc-desktopaccountingapi`). Each job gets a
+disposable pod: runner 2 CPU / 4 GiB requested (4 CPU / 12 GiB maximum) plus a
+Docker daemon at 250m / 512 MiB (2 CPU / 4 GiB maximum). Service-container
+ports are reachable on `localhost`, as on GitHub-hosted runners, so workflows
+run unchanged on either. Privileged DinD is also a worker-node security risk;
+use it for trusted private code only.
 
 Use these pools for trusted private code and dependencies. The cluster runs
 Flannel without a NetworkPolicy enforcer. Jobs and dependency install scripts
 can reach cluster services and the LAN; namespaces are not network isolation.
 Public/fork code needs a separate VM/cluster boundary or an intentional network
 isolation project. Do not enable public repositories on the shared runner group.
-Privileged DinD in the existing pool is also a worker-node security risk.
 
 ## Android builds
 

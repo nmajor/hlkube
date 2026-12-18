@@ -1,0 +1,12 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: hlkube-docker
+  namespace: arc-nmajorstudios-docker
+spec:
+  suspend: false
+  values:
+    githubConfigUrl: https://github.com/nmajorstudios
+    githubConfigSecret: nmajorstudios-runner-app
+    runnerScaleSetName: hlkube-docker
+    maxRunners: 2
