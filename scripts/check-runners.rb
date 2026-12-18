@@ -28,29 +28,41 @@ releases = resources.select { |r| r['kind'] == 'HelmRelease' && r.dig('metadata'
 expected = { 'hlkube-linux' => 2, 'hlkube-android' => 1 }
 check(releases.map { |r| r.dig('metadata', 'name') }.sort == expected.keys.sort, 'Expected two shared organization pools')
 check(resources.none? { |r| r.dig('metadata', 'namespace') == 'arc-nmajor' }, 'Obsolete personal-account pool remains')
-names = resources.select { |r| r['kind'] == 'HelmRelease' }.filter_map { |r| r.dig('spec', 'values', 'runnerScaleSetName') }
-check(names.uniq.size == names.size, 'Runner scale-set names must be unique')
+# Every organization exposes the same pool names; they must be unique within one.
+names = resources.select { |r| r['kind'] == 'HelmRelease' }.filter_map do |r|
+  values = r.dig('spec', 'values') || {}
+  [values['githubConfigUrl'], values['runnerScaleSetName']] if values['runnerScaleSetName']
+end
+check(names.uniq.size == names.size, 'Runner scale-set names must be unique within an organization')
 controller = YAML.load_file('infrastructure/arc-scale-set-controller/release.yaml')
 version = controller.dig('spec', 'chart', 'spec', 'version')
 secrets = resources.select { |r| r['kind'] == 'SealedSecret' }.map { |r| [r.dig('metadata', 'namespace'), r.dig('metadata', 'name')] }
-# Docker-capable organization pool: privileged DinD in its own namespace.
-docker = resources.find { |r| r['kind'] == 'HelmRelease' && r.dig('metadata', 'namespace') == 'arc-nmajorstudios-docker' }
-check(docker && docker.dig('metadata', 'name') == 'hlkube-docker', 'Expected the hlkube-docker organization pool')
-docker_values = docker.dig('spec', 'values')
-check(docker.dig('spec', 'chart', 'spec', 'version') == version, 'hlkube-docker: controller/chart version mismatch')
-check(docker_values['runnerScaleSetName'] == 'hlkube-docker', 'hlkube-docker: ambiguous workflow selector')
-check(docker_values['githubConfigUrl'] == 'https://github.com/nmajorstudios', 'hlkube-docker: must register at organization scope')
-check(docker_values['githubConfigSecret'] == 'nmajorstudios-runner-app', 'hlkube-docker: must reference the dedicated App secret')
-check(docker_values['minRunners'] == 0 && [0, 2].include?(docker_values['maxRunners']), 'hlkube-docker: unexpected scaling bounds')
-docker_pod = docker_values.dig('template', 'spec')
-check(docker_pod['automountServiceAccountToken'] == false, 'hlkube-docker: job must not receive a Kubernetes token')
-check(docker_pod['volumes'].all? { |v| v.key?('emptyDir') || v.key?('configMap') }, 'hlkube-docker: unexpected persistent or host storage')
-docker_images = (docker_pod['initContainers'] + docker_pod['containers']).map { |c| c['image'] }
-unless docker.dig('spec', 'suspend')
-  check(secrets.include?(['arc-nmajorstudios-docker', 'nmajorstudios-runner-app']), 'hlkube-docker: active release has no Git-managed credential')
-  check(docker_images.all? { |image| image.match?(/@sha256:[a-f0-9]{64}\z/) }, 'hlkube-docker: active images must be digest pinned')
+# Docker-capable pools: the shared DinD profile in one privileged namespace per organization.
+docker_pools = { 'arc-nmajorstudios-docker' => ['https://github.com/nmajorstudios', 'nmajorstudios-runner-app'],
+                 'arc-desktopaccountingapi' => ['https://github.com/DesktopAccountingAPI', 'desktopaccountingapi-github-app'] }
+docker_pools.each do |docker_namespace, (url, secret)|
+  label = "#{docker_namespace}/hlkube-docker"
+  docker = resources.find { |r| r['kind'] == 'HelmRelease' && r.dig('metadata', 'namespace') == docker_namespace }
+  check(docker && docker.dig('metadata', 'name') == 'hlkube-docker', "#{label}: expected Docker pool is missing")
+  values = docker.dig('spec', 'values')
+  check(docker.dig('spec', 'chart', 'spec', 'version') == version, "#{label}: controller/chart version mismatch")
+  check(values['runnerScaleSetName'] == 'hlkube-docker', "#{label}: ambiguous workflow selector")
+  check(values['githubConfigUrl'] == url, "#{label}: must register at organization scope")
+  check(values['githubConfigSecret'] == secret, "#{label}: must reference the organization App secret")
+  check(values['minRunners'] == 0 && [0, 2].include?(values['maxRunners']), "#{label}: unexpected scaling bounds")
+  check(!values.key?('containerMode'), "#{label}: the profile already supplies the DinD template")
+  pod = values.dig('template', 'spec')
+  check(pod['automountServiceAccountToken'] == false, "#{label}: job must not receive a Kubernetes token")
+  check(pod['nodeSelector']['node-type'] == 'worker', "#{label}: must use worker nodes")
+  check(pod['priorityClassName'] == 'hlkube-ci', "#{label}: missing low CI priority")
+  check(pod['volumes'].all? { |v| v.key?('emptyDir') || v.key?('configMap') }, "#{label}: unexpected persistent or host storage")
+  unless docker.dig('spec', 'suspend')
+    check(secrets.include?([docker_namespace, secret]), "#{label}: active release has no Git-managed credential")
+    images = (pod['initContainers'] + pod['containers']).map { |c| c['image'] }
+    check(images.all? { |image| image.match?(/@sha256:[a-f0-9]{64}\z/) }, "#{label}: active images must be digest pinned")
+  end
+  puts "Verified #{label} (ARC #{version}, #{docker.dig('spec', 'suspend') ? 'staged' : 'active'})"
 end
-puts "Verified hlkube-docker (ARC #{version}, #{docker.dig('spec', 'suspend') ? 'staged' : 'active'})"
 
 Dir.mktmpdir('hlkube-runner-check-') do |tmp|
   chart = ENV['ARC_CHART']
