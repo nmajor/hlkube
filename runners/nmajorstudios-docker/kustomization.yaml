@@ -3,8 +3,7 @@ kind: Kustomization
 resources:
   - public-ca-trust
   - namespace.yaml
+  - github-app.sealed.yaml
   - release.yaml
 components:
   - ../profiles/docker
-# Add github-app.sealed.yaml after importing and sealing the owner-created App.
-# Keep the release suspended until that credential is committed.

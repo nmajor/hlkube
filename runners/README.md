@@ -12,12 +12,12 @@ organization.
 
 | Workflow `runs-on` | For | `nmajorstudios` | `DesktopAccountingAPI` | Maximum jobs |
 | --- | --- | --- | --- | --- |
-| `hlkube-linux` | plain jobs, rootless | staged | not offered | 2 |
-| `hlkube-docker` | service containers, Docker, `sudo` | staged | active | 2 per organization |
-| `hlkube-android` | Expo Android builds | staged | not offered | 1 |
+| `hlkube-linux` | plain jobs, rootless | active | not offered | 2 |
+| `hlkube-docker` | service containers, Docker, `sudo` | active | active | 2 per organization |
+| `hlkube-android` | Expo Android builds | active | not offered | 1 |
 
-`nmajorstudios` is the home for projects. Its pools are staged (suspended) until
-the organization App credential is sealed; follow the
+`nmajorstudios` is the home for projects. Its App `nmajorstudios-hlkube-runners`
+was created, imported and sealed on 2026-12-18 following the
 **[one-time GitHub App setup](nmajorstudios/README.md)**. The App gets
 organization Self-hosted runners read/write, with no repository Administration
 or Contents permission. Its runner group covers all private repositories,

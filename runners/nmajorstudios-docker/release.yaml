@@ -4,7 +4,7 @@ metadata:
   name: hlkube-docker
   namespace: arc-nmajorstudios-docker
 spec:
-  suspend: true
+  suspend: false
   values:
     githubConfigUrl: https://github.com/nmajorstudios
     githubConfigSecret: nmajorstudios-runner-app
