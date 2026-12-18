@@ -158,7 +158,7 @@ Use Flux 2.5.1 and Helm 3.17.3 or newer. CI renders Flux and the exact ARC chart
 checks organization scope/security/caps, and requires a sealed credential plus
 digest-pinned images for active releases. Local `ARC_CHART` can point to the exact
 upstream release source when registry access fails. CI pulls the OCI chart.
-The image was [built and verified by CI](https://github.com/nmajor/hlkube/actions/runs/44312707273)
+The image was [built and verified by CI](https://github.com/nmajor/hlkube/actions/runs/50301488788)
 and its digest is pinned. Opus 5.5 reviewed the architecture and implementation.
 
 Change images/configuration through Git and Flux. To drain a pool, commit both

@@ -40,10 +40,12 @@ jobs:
           docker run --rm hlkube-actions-runner:verify bash -euc '
             test "$(id -u)" = 1001
             /home/runner/bin/Runner.Listener --version
-            for tool in git curl jq sudo docker flock gcc g++ make tar unzip zip xz rsync python3; do
+            for tool in git curl jq sudo docker flock gcc g++ make tar unzip zip xz rsync python3 node npm; do
               command -v "$tool"
             done
             docker buildx version
+            test "$(command -v node)" = /usr/local/bin/node
+            node --version
             sudo -n true
           '
       - name: Verify unprivileged runner prerequisites
