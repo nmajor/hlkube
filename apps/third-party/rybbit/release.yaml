@@ -48,7 +48,7 @@ spec:
       replicaCount: 1
       image:
         repository: ghcr.io/rybbit-io/rybbit-backend
-        tag: v2.8.0@sha256:f729f42575bf018ff97e9f36d49200665b99003a14868acbe56a9b32a9ed6ac7
+        tag: v2.10.0@sha256:5e965d50ce7c541c086d246387a86412902670508a074a9e2a6ff170804f17ce
       resources:
         requests:
           cpu: 200m
@@ -72,7 +72,7 @@ spec:
       replicaCount: 1
       image:
         repository: ghcr.io/rybbit-io/rybbit-client
-        tag: v2.8.0@sha256:f384c1f73a0c2fc0794526908a1fdb2ba410a5cdb3f105487af70f067c8f103a
+        tag: v2.10.0@sha256:24e8b0d6f8008f6f58c1ee34845a87ec2d3e3ce2578ea18a076f7396fef5f7f3
       resources:
         requests:
           cpu: 100m
