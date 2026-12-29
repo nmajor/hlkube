@@ -5,11 +5,13 @@ metadata:
   namespace: chatwoot
 data:
   ACTIVE_STORAGE_SERVICE: local
-  ENABLE_ACCOUNT_SIGNUP: "true"
+  ENABLE_ACCOUNT_SIGNUP: "false"
   ENABLE_PUSH_RELAY_SERVER: "true"
   FORCE_SSL: "true"
   FRONTEND_URL: https://chatwoot.nmajor.net
   INSTALLATION_ENV: kubernetes
+  # Outgoing mail for every inbox. Each sending domain must be enabled in Cloudflare Email Sending.
+  MAILER_SENDER_EMAIL: NMajor Studios <contact@nmajorstudios.com>
   NODE_ENV: production
   POSTGRES_DATABASE: chatwoot
   POSTGRES_HOST: chatwoot-postgres-pooler.chatwoot.svc.cluster.local
@@ -17,3 +19,11 @@ data:
   RAILS_ENV: production
   RAILS_LOG_TO_STDOUT: "true"
   RAILS_SERVE_STATIC_FILES: "true"
+  SMTP_ADDRESS: smtp.mx.cloudflare.net
+  SMTP_AUTHENTICATION: plain
+  SMTP_DOMAIN: nmajorstudios.com
+  SMTP_ENABLE_STARTTLS_AUTO: "false"
+  SMTP_OPENSSL_VERIFY_MODE: peer
+  SMTP_PORT: "465"
+  SMTP_SSL: "true"
+  SMTP_USERNAME: api_token
