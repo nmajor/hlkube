@@ -15,7 +15,7 @@ spec:
   template:
     metadata:
       annotations:
-        chatwoot.nmajor.net/rollout: "2026-05-07-push-relay"
+        chatwoot.nmajor.net/rollout: "2026-12-29-outgoing-email"
       labels:
         app: chatwoot
         component: worker
@@ -51,6 +51,11 @@ spec:
                 secretKeyRef:
                   name: chatwoot-secrets
                   key: SECRET_KEY_BASE
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: chatwoot-outgoing-email
+                  key: SMTP_PASSWORD
           volumeMounts:
             - name: storage
               mountPath: /app/storage
