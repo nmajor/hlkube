@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: chatwoot-inbound-email
+  namespace: chatwoot
+spec:
+  encryptedData:
+    RAILS_INBOUND_EMAIL_PASSWORD: AgCVwww7iiWQH8X3D+UFxPqTaHhGx4x4+/LPff5h7QKdhfmIcueyDOXt7THGpJda5qwU168tMNwk72lfS0xhMDo2kmSFDhN7i3RCog6U5Fgz7vY3tcjqVokhpn4afXQwqP7xfhW6N5P4nsGVvTpSC7GUkeDRq3uU4A/GO9gSXsQZuKAPkGNHcu6pd88ScqoRgNw+9u+BlLmDNucNIk5JizyamviTbBc6jb3xFSRzEJvSyrpun3yrCfFAqB9b8F108l0R4LD6ti60kVWEZZuPKDuTzmO1rhtx+FUarrI3MYyIS5jUBBtkEd1GvB1HtyX18ntfZ/GjvcznzuuU4AAajrMd1UdC/jCuGUQSIsozK9hJ0XMsFrUxIJ9ErsnSsJBXiXLkivCanBXX+RWTTR6PBoUtW12NScPkrfBP/2widDBHKotyqQr1gS9zXMNkfXIydWmDwmQOLM8wcLNt4hio7t0FdY1RJVSVbYTh+CJmnjEtzQxb0pyJyA8n1BWAmBShqv20ZqfGSrpC9XGO1s8iL7/urDUzG7JhPlaxJr8jLqFPoMKLSVeCVD6KykJprTA7tTgCS3uCd9ZMVctvPdlsA4z6NAf8Wzg1dx76oLB/bitG5WK01XgV/MXY6QY8OxNQVkMgIqfuZBrv55J+p3WIUIqhhxyGwQOSgiSw4Y333x+EkSl85S5jwzMqo2XbIMRHbMc5JJLYTnXtV2Nho7UCEC6WHiw6AlCgbVpnzF2swnP50rwoRiYQEhoq4RDEYtIAnykjzyvZJG2A7jujBLegbknh
+  template:
+    metadata:
+      name: chatwoot-inbound-email
+      namespace: chatwoot
+    type: Opaque
