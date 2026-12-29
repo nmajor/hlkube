@@ -89,6 +89,11 @@ spec:
                 secretKeyRef:
                   name: chatwoot-secrets
                   key: SECRET_KEY_BASE
+            - name: RAILS_INBOUND_EMAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: chatwoot-inbound-email
+                  key: RAILS_INBOUND_EMAIL_PASSWORD
           volumeMounts:
             - name: storage
               mountPath: /app/storage

@@ -5,6 +5,7 @@ resources:
   - postgres-credentials.sealed.yaml
   - valkey-auth.sealed.yaml
   - chatwoot-secrets.sealed.yaml
+  - inbound-email.sealed.yaml
   - postgres-cluster.yaml
   - postgres-pooler.yaml
   - postgres-extensions-job.yaml
